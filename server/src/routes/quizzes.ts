@@ -6,9 +6,12 @@ import type { QuizRow, QuizSummaryRow } from '../db/rows.ts';
 import type { AppEnv } from '../env.ts';
 import { loadQuiz, resolveLocation } from '../services/access.ts';
 import { QUIZ_SUMMARY_COLUMNS, toQuiz, toQuizSummary } from '../services/serialize.ts';
+import { quizFileName } from '../../../shared/quizFile.ts';
+import { contentDisposition, packQuizFile, unpackQuizFile } from '../services/quizTransfer.ts';
+import { numberedTitle } from '../services/uniqueTitle.ts';
 import { optionalString, requireString, validateQuestions, validateSettings } from '../services/validate.ts';
 import { insertVersionStmt, saveQuizContent } from '../services/versioning.ts';
-import { jsonBody } from '../utils/http.ts';
+import { badRequest, jsonBody } from '../utils/http.ts';
 import { newId, now } from '../utils/ids.ts';
 
 export const quizzesRoutes = new Hono<AppEnv>();
@@ -18,6 +21,7 @@ async function createQuiz(
   userId: string,
   location: { groupId: string; folderId: string | null },
   snapshot: QuizSnapshot,
+  note = 'Created',
 ): Promise<string> {
   const id = newId();
   const ts = now();
@@ -36,12 +40,33 @@ async function createQuiz(
       ts,
       ts,
     ),
-    insertVersionStmt(db, id, 1, snapshot, userId, 'Created', null),
+    insertVersionStmt(db, id, 1, snapshot, userId, note, null),
   ]);
   return id;
 }
 
 const quizById = async (db: Db, id: string) => (await db.get<QuizRow>('SELECT * FROM quizzes WHERE id = ?', id))!;
+
+async function uniqueImportTitle(
+  db: Db,
+  userId: string,
+  location: { groupId: string; folderId: string | null },
+  title: string,
+): Promise<string> {
+  const rows = location.folderId
+    ? await db.all<{ title: string }>(
+        'SELECT title FROM quizzes WHERE owner_id = ? AND group_id = ? AND folder_id = ?',
+        userId,
+        location.groupId,
+        location.folderId,
+      )
+    : await db.all<{ title: string }>(
+        'SELECT title FROM quizzes WHERE owner_id = ? AND group_id = ? AND folder_id IS NULL',
+        userId,
+        location.groupId,
+      );
+  return numberedTitle(title, rows.map((r) => r.title));
+}
 
 quizzesRoutes.get('/recent', async (c) => {
   const { db, userId } = c.var;
@@ -74,6 +99,46 @@ quizzesRoutes.post('/', async (c) => {
     settings: defaultSettings(),
   });
   return c.json({ quiz: await toQuiz(db, await quizById(db, id), 'owner') }, 201);
+});
+
+quizzesRoutes.post('/import', async (c) => {
+  const { db, userId } = c.var;
+  const body = await c.req.parseBody();
+  const file = body.file;
+  if (!(file instanceof File) || file.size === 0) throw badRequest('Choose a quiz file');
+  const location = await resolveLocation(db, userId, body.groupId, body.folderId || null);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(await file.text());
+  } catch {
+    throw badRequest('This file is not a valid quiz export');
+  }
+  const unpacked = await unpackQuizFile(db, userId, raw);
+  const baseTitle = requireString(unpacked.title || 'Imported quiz', 'Quiz name', 150);
+  const snapshot: QuizSnapshot = {
+    title: await uniqueImportTitle(db, userId, location, baseTitle),
+    description: optionalString(unpacked.description, 2000),
+    questions: validateQuestions(unpacked.questions ?? []),
+    settings: validateSettings(unpacked.settings),
+  };
+  const id = await createQuiz(db, userId, location, snapshot, 'Imported');
+  return c.json({ quiz: await toQuiz(db, await quizById(db, id), 'owner') }, 201);
+});
+
+quizzesRoutes.get('/:id/export', async (c) => {
+  const { db, userId } = c.var;
+  const { quiz } = await loadQuiz(db, c.req.param('id'), userId);
+  const snapshot: QuizSnapshot = {
+    title: quiz.title,
+    description: quiz.description,
+    questions: JSON.parse(quiz.questions),
+    settings: JSON.parse(quiz.settings),
+  };
+  const filename = quizFileName(quiz.title);
+  return c.body(JSON.stringify(await packQuizFile(db, snapshot), null, 2), 200, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Disposition': contentDisposition(filename),
+  });
 });
 
 quizzesRoutes.get('/:id', async (c) => {

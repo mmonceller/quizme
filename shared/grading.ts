@@ -87,10 +87,13 @@ function fraction(q: Question, answer: Answer): number {
     }
     case 'maze':
       return isSolved(q, answer) ? 1 : 0;
+    case 'info':
+      return 0;
   }
 }
 
 export function gradeQuestion(q: Question, answer: Answer | undefined): GradeResult {
+  if (q.type === 'info') return { earned: 0, max: 0, correct: true };
   const max = q.points;
   const f = answer === undefined || answer === null ? 0 : fraction(q, answer);
   const earned = Math.round(f * max * 100) / 100;
@@ -102,6 +105,7 @@ export function gradeQuiz(questions: Question[], answers: AnswerMap) {
   let score = 0;
   let maxScore = 0;
   for (const q of questions) {
+    if (q.type === 'info') continue;
     const r = gradeQuestion(q, answers[q.id]);
     results[q.id] = r;
     score += r.earned;

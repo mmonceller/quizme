@@ -7,6 +7,8 @@ import { errorMessage } from '@/api/client';
 import { useAsync } from '@/lib/useAsync';
 import { Avatar, Button, EmptyState, PageLoader, Spinner } from '@/components/ui';
 import { cn, formatDate } from '@/lib/utils';
+import { questionNumber } from '@shared/items';
+import { withItemSettings } from '@shared/itemAppearance';
 import { QuestionCard } from '@/features/player/components/QuestionCard';
 import { ThemedBackdrop } from '@/features/player/theme/ThemedStage';
 import { QuizPageHeader, VersionBadge } from './components/QuizPageHeader';
@@ -127,7 +129,17 @@ function VersionItem({ quizId, v, current, showResponses }: { quizId: string; v:
             ) : (
               <ThemedBackdrop theme={full.snapshot.settings.theme} className="space-y-3">
                 {full.snapshot.questions.map((q, i) => (
-                  <QuestionCard key={q.id} number={i + 1} question={q} solution={q} settings={full.snapshot.settings} answer={undefined} interactive={false} locked compact />
+                  <QuestionCard
+                    key={q.id}
+                    number={questionNumber(full.snapshot.questions, i) ?? undefined}
+                    question={q}
+                    solution={q}
+                    settings={withItemSettings(full.snapshot.settings, q)}
+                    answer={undefined}
+                    interactive={false}
+                    locked
+                    compact
+                  />
                 ))}
               </ThemedBackdrop>
             )}

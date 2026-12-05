@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router';
 import {
   BarChart3,
   Copy,
+  Download,
   FolderInput,
   Globe,
   History,
@@ -17,7 +18,7 @@ import { Avatar, Menu, type MenuItem } from '@/components/ui';
 import { timeAgo } from '@/lib/utils';
 import { ThemeThumb } from './ThemeThumb';
 
-export type QuizAction = 'share' | 'move' | 'duplicate' | 'delete' | 'leave';
+export type QuizAction = 'share' | 'move' | 'duplicate' | 'export' | 'delete' | 'leave';
 
 export function QuizCard({ quiz, onAction }: { quiz: QuizSummary; onAction: (action: QuizAction, quiz: QuizSummary) => void }) {
   const navigate = useNavigate();
@@ -35,6 +36,7 @@ export function QuizCard({ quiz, onAction }: { quiz: QuizSummary; onAction: (act
     { label: 'Version log', icon: <History />, onClick: go('versions') },
     { label: 'Move', icon: <FolderInput />, onClick: () => onAction('move', quiz), hidden: !isOwner },
     { label: isOwner ? 'Duplicate' : 'Copy to my library', icon: <Copy />, onClick: () => onAction('duplicate', quiz) },
+    { label: 'Export', icon: <Download />, onClick: () => onAction('export', quiz) },
     { label: 'Delete', icon: <Trash2 />, onClick: () => onAction('delete', quiz), danger: true, hidden: !isOwner },
     { label: 'Remove from shared', icon: <LogOut />, onClick: () => onAction('leave', quiz), danger: true, hidden: isOwner },
   ];

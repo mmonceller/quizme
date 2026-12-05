@@ -1,11 +1,65 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { FillBlankQuestion, Theme } from '@shared/types';
 import { blankSizerText, isMaskedBlank, parseBlanks } from '@shared/blanks';
+import { fillBlankLineSpacing, fillBlankQuestionSide, isFillBlankTwoColumn } from '@shared/fillBlankLayout';
+import { questionImageFit } from '@shared/questionImage';
 import { normalize } from '@shared/grading';
 import { cn } from '@/lib/utils';
+import { TextWithBreaks } from '@/components/common/TextWithBreaks';
+import { useDisplay } from '../theme/DisplayContext';
+import { QuestionImage } from '../components/QuestionImage';
+import { LetterSlots, patternForBlank } from './LetterSlots';
+import { PresenterLetterBlank } from './PresenterBlanks';
 import { CORRECT, SOLUTION_STYLE, WRONG, stringList, type AnswerViewProps } from './types';
 
 export function FillBlankView({ q, solution, answer, onChange, interactive, locked, theme, choiceCss }: AnswerViewProps<FillBlankQuestion>) {
+  const { fill } = useDisplay();
+  const twoCol = isFillBlankTwoColumn(q);
+  const passage = (
+    <FillBlankPassage
+      q={q}
+      solution={solution}
+      answer={answer}
+      onChange={onChange}
+      interactive={interactive}
+      locked={locked}
+      theme={theme}
+      choiceCss={choiceCss}
+      fillColumn={twoCol}
+    />
+  );
+  if (!twoCol) return passage;
+
+  const questionLeft = fillBlankQuestionSide(q) === 'left';
+  const side = (
+    <aside className="flex h-full min-h-0 min-w-0 flex-col gap-4">
+      {q.image && <QuestionImage src={q.image} fit={questionImageFit(q.imageFit)} layout="column" className="min-h-0 flex-1 self-stretch" />}
+      {q.sideText?.trim() && (
+        <div className="w-full shrink-0 whitespace-pre-wrap break-words" style={choiceCss}>
+          <TextWithBreaks text={q.sideText} />
+        </div>
+      )}
+    </aside>
+  );
+  return (
+    <div className={cn('grid h-full min-h-0 grid-cols-1 items-stretch gap-4 sm:grid-cols-2 sm:gap-5', fill && 'sm:flex-1')}>
+      <div className={cn('min-h-0 min-w-0 sm:h-full', questionLeft ? 'order-1' : 'order-2')}>{passage}</div>
+      <div className={cn('min-h-0 min-w-0 sm:h-full', questionLeft ? 'order-2' : 'order-1')}>{side}</div>
+    </div>
+  );
+}
+
+function FillBlankPassage({
+  q,
+  solution,
+  answer,
+  onChange,
+  interactive,
+  locked,
+  theme,
+  choiceCss,
+  fillColumn,
+}: AnswerViewProps<FillBlankQuestion> & { fillColumn: boolean }) {
   const segments = parseBlanks(q.text);
   const solutionBlanks = solution ? parseBlanks(solution.text).filter((s) => s.kind === 'blank') : [];
   const values = stringList(answer);
@@ -40,11 +94,49 @@ export function FillBlankView({ q, solution, answer, onChange, interactive, lock
   const revealable = !interactive && !solution && segments.some((s) => s.kind === 'blank' && !isMaskedBlank(s.answers));
   const allShown = shown.size >= blankCount;
 
+  const lineHeight = fillBlankLineSpacing(q);
+
   return (
     <div>
-      <div className="rounded-3xl p-[0.9em] sm:p-[1.2em]" style={{ background: theme.choiceBg, color: theme.choiceText, ...choiceCss, lineHeight: 2.4 }}>
+      <div
+        className={cn('rounded-3xl p-[0.9em] whitespace-pre-wrap sm:p-[1.2em]', fillColumn && 'h-full min-h-0 overflow-auto')}
+        style={{ background: theme.choiceBg, color: theme.choiceText, ...choiceCss, lineHeight }}
+      >
         {segments.map((s, idx) => {
-          if (s.kind === 'text') return <Fragment key={idx}>{s.value}</Fragment>;
+          if (s.kind === 'text') return <TextWithBreaks key={idx} text={s.value} />;
+          if (q.letterBlanks) {
+            const answers = answersFor(s.index, s.answers);
+            const pattern = patternForBlank(s.answers[0] ?? '', answers[0]);
+            const value = values[s.index] ?? '';
+            const status = solution ? (isCorrect(s.index) ? 'correct' : 'wrong') : null;
+            if (!interactive) {
+              return (
+                <PresenterLetterBlank
+                  key={idx}
+                  pattern={pattern}
+                  answer={answers[0] ?? ''}
+                  theme={theme}
+                  forceRevealed={!!solution}
+                  css={{ fontSize: 'inherit', fontFamily: 'inherit' }}
+                />
+              );
+            }
+            return (
+              <span key={idx} className="my-[0.15em] inline-flex flex-col items-center align-middle leading-normal">
+                <LetterSlots
+                  pattern={pattern}
+                  value={value}
+                  onChange={(v) => setValue(s.index, v)}
+                  theme={theme}
+                  disabled={locked}
+                  status={status}
+                  interactive={interactive}
+                  reveal={solution ? answers[0] : undefined}
+                  css={{ fontSize: 'inherit', fontFamily: 'inherit' }}
+                />
+              </span>
+            );
+          }
           const answers = answersFor(s.index, s.answers);
           const sizer = blankSizerText(s.answers);
 

@@ -1,9 +1,11 @@
 import type { Answer, Question, QuizSettings } from '@shared/types';
+import { isFillBlankTwoColumn } from '@shared/fillBlankLayout';
+import { TextWithBreaks } from '@/components/common/TextWithBreaks';
 import { mergeStyle, textStyleCss } from '../theme/themeStyles';
 import { ThemedCard } from '../theme/ThemedStage';
+import { QuestionImage } from './QuestionImage';
 import { DisplayProvider, resolveDisplay } from '../theme/DisplayContext';
 import { cn } from '@/lib/utils';
-import { mediaUrl } from '@/api/config';
 import type { AnswerViewProps } from '../answers/types';
 import { MultipleChoiceView } from '../answers/MultipleChoiceView';
 import { TrueFalseView } from '../answers/TrueFalseView';
@@ -25,6 +27,7 @@ export const QUESTION_TYPE_LABELS: Record<Question['type'], string> = {
   sequencing: 'Sequencing',
   word_search: 'Word search',
   maze: 'Maze',
+  info: 'Info',
 };
 
 function AnswerArea(props: AnswerViewProps) {
@@ -48,6 +51,8 @@ function AnswerArea(props: AnswerViewProps) {
       return <WordSearchView {...props} q={q} solution={solution as typeof q | null} />;
     case 'maze':
       return <MazeView {...props} q={q} solution={solution as typeof q | null} />;
+    case 'info':
+      return null;
   }
 }
 
@@ -65,36 +70,48 @@ interface QuestionCardProps {
   fill?: boolean;
 }
 
-const FILL = 'sm:flex sm:flex-1 sm:flex-col';
+const FILL = 'sm:flex sm:h-full sm:min-h-0 sm:flex-1 sm:flex-col';
 
 export function QuestionCard({ question, solution, settings, answer, onAnswer, interactive, locked, number, compact, fill = false }: QuestionCardProps) {
   const theme = settings.theme;
   const display = resolveDisplay(settings);
-  const qStyle = mergeStyle(settings.questionStyle, question.questionStyle);
-  const cStyle = mergeStyle(settings.choiceStyle, question.choiceStyle);
+  const layoutAlign = question.placement?.alignX ? { align: question.placement.alignX } : undefined;
+  const qStyle = mergeStyle({ ...settings.questionStyle, ...layoutAlign }, question.questionStyle);
+  const cStyle = mergeStyle({ ...settings.choiceStyle, ...layoutAlign }, question.choiceStyle);
   const qCss = textStyleCss(compact ? { ...qStyle, fontSize: Math.min(qStyle.fontSize, 22) } : qStyle, theme, theme.textColor, compact ? 1 : undefined);
   const cCss = textStyleCss(compact ? { ...cStyle, fontSize: Math.min(cStyle.fontSize, 17) } : cStyle, theme, theme.choiceText, compact ? 1 : undefined);
-  const showPrompt = question.prompt.trim() || question.type !== 'fill_blank';
-  const typeLabel = number !== undefined || display.showQuestionType;
-  const showMeta = typeLabel || display.showPoints;
+  const isInfo = question.type === 'info';
+  const twoColFill = isFillBlankTwoColumn(question);
+  const showPrompt = isInfo ? !!question.prompt.trim() : Boolean(question.prompt.trim() || question.type !== 'fill_blank');
+  const showNumber = !isInfo && number !== undefined && display.showQuestionNumber !== false;
+  const showType = display.showQuestionType;
+  const showMeta = isInfo ? showType : showNumber || showType || display.showPoints;
   const padding = display.cardStyle === 'none' ? 'clamp(4px, 1cqi, 16px)' : compact ? 'clamp(16px, 3cqi, 24px)' : 'clamp(20px, 3.5cqi, 56px)';
+  const paddingTop = showMeta
+    ? padding
+    : display.cardStyle === 'none'
+      ? 'clamp(4px, 1cqi, 12px)'
+      : compact
+        ? 'clamp(12px, 2.2cqi, 18px)'
+        : 'clamp(12px, 2.4cqi, 36px)';
+  const grow = fill || twoColFill;
 
   return (
     <DisplayProvider value={{ ...display, fill }}>
-      <div className={cn('@container', fill && FILL)}>
-        <ThemedCard theme={theme} variant={display.cardStyle} style={{ padding }} className={cn(fill && FILL)}>
-          <div className={cn('@container', fill && FILL)}>
+      <div className={cn('@container', grow && FILL)}>
+        <ThemedCard theme={theme} variant={display.cardStyle} style={{ padding, paddingTop }} className={cn(grow && FILL)}>
+          <div className={cn('@container', grow && FILL)}>
             {showMeta && (
               <div
                 className="mb-[1em] flex items-center justify-between gap-2 font-bold tracking-wide uppercase opacity-60"
                 style={{ fontSize: compact ? '12px' : 'clamp(11px, 1.5cqi, 20px)' }}
               >
                 <span>
-                  {number !== undefined && `Question ${number}`}
-                  {number !== undefined && display.showQuestionType && ' · '}
-                  {display.showQuestionType && QUESTION_TYPE_LABELS[question.type]}
+                  {showNumber && `Question ${number}`}
+                  {showNumber && showType && ' · '}
+                  {showType && QUESTION_TYPE_LABELS[question.type]}
                 </span>
-                {display.showPoints && (
+                {display.showPoints && !isInfo && (
                   <span>
                     {question.points} {question.points === 1 ? 'pt' : 'pts'}
                   </span>
@@ -103,24 +120,30 @@ export function QuestionCard({ question, solution, settings, answer, onAnswer, i
             )}
             {showPrompt && (
               <h2 className="mb-[0.75em] whitespace-pre-wrap break-words" style={qCss}>
-                {question.prompt || <span className="opacity-40">Untitled question</span>}
+                {question.prompt || <span className="opacity-40">{isInfo ? 'Untitled card' : 'Untitled question'}</span>}
               </h2>
             )}
-            {question.image && (
-              <div className="mb-5 flex justify-center">
-                <img src={mediaUrl(question.image)} alt="" className="max-h-[40vh] rounded-2xl object-contain shadow-md" />
+            {question.image && !twoColFill && <QuestionImage src={question.image} fit={question.imageFit} className="mb-5" />}
+            {isInfo ? (
+              question.body.trim() ? (
+                <div className="whitespace-pre-wrap break-words" style={cCss}>
+                  <TextWithBreaks text={question.body} />
+                </div>
+              ) : null
+            ) : (
+              <div className={cn(twoColFill && FILL)}>
+                <AnswerArea
+                  q={question}
+                  solution={solution}
+                  answer={answer}
+                  onChange={onAnswer ?? (() => {})}
+                  interactive={interactive}
+                  locked={locked}
+                  theme={theme}
+                  choiceCss={cCss}
+                />
               </div>
             )}
-            <AnswerArea
-              q={question}
-              solution={solution}
-              answer={answer}
-              onChange={onAnswer ?? (() => {})}
-              interactive={interactive}
-              locked={locked}
-              theme={theme}
-              choiceCss={cCss}
-            />
           </div>
         </ThemedCard>
       </div>

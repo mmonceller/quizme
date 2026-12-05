@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import {
   ArrowLeft,
   BarChart3,
+  Download,
   Eye,
   History,
   ListChecks,
@@ -23,6 +24,7 @@ import { useConfirm } from '@/components/feedback/ConfirmProvider';
 import { Button, EmptyState, Menu, Modal } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { ShareModal } from '@/features/library/components/ShareModal';
+import { exportQuiz } from '@/features/library/transfer/exportQuiz';
 import { useQuizDraft } from './state/useQuizDraft';
 import { QuestionList } from './components/questionList';
 import { QuestionEditor } from './components/QuestionEditor';
@@ -59,6 +61,8 @@ export function QuizEditor({ quiz: initial }: { quiz: Quiz }) {
   const isOwner = quiz.permission === 'owner';
   const selectedIndex = draft.questions.findIndex((q) => q.id === selectedId);
   const selected = draft.questions[selectedIndex];
+  const scoredCount = draft.questions.filter((q) => q.type !== 'info').length;
+  const cardCount = draft.questions.length - scoredCount;
 
   useEffect(() => {
     if (!selected && draft.questions.length) setSelectedId(draft.questions[0].id);
@@ -143,7 +147,8 @@ export function QuizEditor({ quiz: initial }: { quiz: Quiz }) {
               <span className="tabular-nums">v{quiz.version}</span>
               <span className="text-slate-300">·</span>
               <span>
-                {draft.questions.length} {draft.questions.length === 1 ? 'question' : 'questions'}
+                {scoredCount} {scoredCount === 1 ? 'question' : 'questions'}
+                {cardCount > 0 && ` · ${cardCount} ${cardCount === 1 ? 'card' : 'cards'}`}
               </span>
               <span className="text-slate-300">·</span>
               <span className="inline-flex items-center gap-1.5">
@@ -175,6 +180,20 @@ export function QuizEditor({ quiz: initial }: { quiz: Quiz }) {
               { label: 'Share', icon: <Share2 />, onClick: () => setSharing(true), hidden: !isOwner },
               { label: 'Responses', icon: <BarChart3 />, onClick: () => leave(`/quizzes/${quiz.id}/responses`), hidden: !isOwner },
               { label: 'Version log', icon: <History />, onClick: () => leave(`/quizzes/${quiz.id}/versions`) },
+              {
+                label: 'Export quiz',
+                icon: <Download />,
+                onClick: () => {
+                  void (async () => {
+                    try {
+                      await exportQuiz(quiz.id);
+                      toast(d.dirty ? 'Exported the last saved version' : 'Quiz exported');
+                    } catch (err) {
+                      toast(errorMessage(err), 'error');
+                    }
+                  })();
+                },
+              },
               { label: 'Save as new version…', icon: <Save />, onClick: () => setVersionPrompt({ forced: true }) },
             ]}
           />
@@ -241,11 +260,11 @@ export function QuizEditor({ quiz: initial }: { quiz: Quiz }) {
               )}
             </section>
             <aside className="hidden 2xl:sticky 2xl:top-36 2xl:block 2xl:self-start">
-              <LivePreview question={selected} settings={draft.settings} />
+              <LivePreview question={selected} settings={draft.settings} title={draft.title} />
             </aside>
           </div>
         )}
-        {tab === 'design' && <DesignPanel settings={draft.settings} onChange={d.updateSettings} sampleQuestion={selected ?? draft.questions[0]} />}
+        {tab === 'design' && <DesignPanel title={draft.title} settings={draft.settings} onChange={d.updateSettings} sampleQuestion={selected ?? draft.questions[0]} />}
         {tab === 'settings' && (
           <SettingsPanel title={draft.title} description={draft.description} settings={draft.settings} onDetails={d.patch} onChange={d.updateSettings} />
         )}
@@ -269,7 +288,7 @@ export function QuizEditor({ quiz: initial }: { quiz: Quiz }) {
         onSave={(note) => doSave({ versionNote: note, forceNewVersion: versionPrompt?.forced })}
       />
       <Modal open={previewOpen} onClose={() => setPreviewOpen(false)} title="Preview" size="lg">
-        <LivePreview question={selected} settings={draft.settings} />
+        <LivePreview question={selected} settings={draft.settings} title={draft.title} />
       </Modal>
       {sharing && <ShareModal open onClose={() => setSharing(false)} quizId={quiz.id} />}
       {!isOwner && (

@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Eye, Maximize, Minimize, Pause, Play, RotateCcw, X } from 'lucide-react';
-import type { Answer, AnswerMap, GradeResult, Question, QuizSettings, StageWidth } from '@shared/types';
+import { ChevronLeft, ChevronRight, Eye, Pause, Play, RotateCcw } from 'lucide-react';
+import type { Answer, AnswerMap, GradeResult, Question, QuizSettings } from '@shared/types';
+import { isFillBlankTwoColumn } from '@shared/fillBlankLayout';
+import { isInfoItem, questionNumber } from '@shared/items';
+import { withItemSettings } from '@shared/itemAppearance';
 import { fillsHeight, resolveDisplay } from './theme/DisplayContext';
 import { effectiveSeconds, shouldReveal } from '@shared/rules';
 import { errorMessage } from '@/api/client';
 import { cn } from '@/lib/utils';
 import { IconCheckCircle, IconClock, IconCrossCircle, IconDocument, IconPartialCircle } from '@/components/icons';
 import { ThemedStage } from './theme/ThemedStage';
+import { PlayerHeader } from './components/PlayerHeader';
+import { ItemPlacement } from './theme/ItemPlacement';
 import { QuestionCard } from './components/QuestionCard';
 import { Timer } from './components/Timer';
 import { ResultsScreen } from './components/ResultsScreen';
@@ -15,12 +20,6 @@ import { initialAnswers } from './engine/prepare';
 import type { FinishFn, FinishResult, PlayerMode, RevealFn } from './engine/types';
 
 type Phase = 'answering' | 'locked' | 'revealed';
-
-const STAGE_WIDTHS: Record<StageWidth, string> = {
-  standard: 'max-w-4xl',
-  wide: 'sm:w-[90vw] sm:max-w-none sm:px-0',
-  full: 'max-w-none',
-};
 
 interface QuizPlayerProps {
   title: string;
@@ -37,9 +36,6 @@ interface QuizPlayerProps {
 export function QuizPlayer({ title, questions, settings, mode, reveal, onFinish, onExit, reviewQuestions }: QuizPlayerProps) {
   const interactive = mode === 'public' || (mode === 'play' && settings.interactive);
   const presenter = !interactive;
-  const theme = settings.theme;
-  const display = resolveDisplay(settings);
-  const fill = fillsHeight(display);
 
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<AnswerMap>(() => initialAnswers(questions));
@@ -55,10 +51,16 @@ export function QuizPlayer({ title, questions, settings, mode, reveal, onFinish,
   const advanceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const q = questions[index];
+  const isInfo = q ? isInfoItem(q) : false;
+  const itemSettings = withItemSettings(settings, q);
+  const theme = itemSettings.theme;
+  const display = resolveDisplay(itemSettings);
+  const fill =
+    (fillsHeight(display) || (!!q && isFillBlankTwoColumn(q))) && !(q?.placement?.x != null && q?.placement?.y != null);
   const phase: Phase = phases[q?.id] ?? 'answering';
   const seconds = q ? effectiveSeconds(q, settings) : 0;
   const isLast = index === questions.length - 1;
-  const revealAllowed = q ? shouldReveal(q, settings) : false;
+  const revealAllowed = q && !isInfo ? shouldReveal(q, settings) : false;
 
   const setPhase = (id: string, p: Phase) => setPhases((s) => ({ ...s, [id]: p }));
 
@@ -152,7 +154,7 @@ export function QuizPlayer({ title, questions, settings, mode, reveal, onFinish,
       else if (e.key === ' ') {
         e.preventDefault();
         setPaused((p) => !p);
-      } else if (e.key.toLowerCase() === 'r' && phase !== 'revealed') void doReveal(q);
+      } else if (e.key.toLowerCase() === 'r' && phase !== 'revealed' && q && !isInfoItem(q)) void doReveal(q);
       else if (e.key.toLowerCase() === 'f') toggleFullscreen();
     };
     window.addEventListener('keydown', onKey);
@@ -206,51 +208,50 @@ export function QuizPlayer({ title, questions, settings, mode, reveal, onFinish,
 
   const solution = solutions[q.id]?.question ?? null;
   const result = solutions[q.id]?.result;
-  const hasAnswer = answerGiven(q, answers[q.id]);
+  const hasAnswer = isInfo || answerGiven(q, answers[q.id]);
   const timerVisible = seconds > 0 && (phase === 'answering' || remaining <= 0);
+  const scoredNumber = questionNumber(questions, index);
+  const showQuizTitle = display.showQuizTitle !== false;
+  const showProgress = display.showProgress !== false;
+  const headerInFlow = showQuizTitle || showProgress;
 
   return (
-    <ThemedStage theme={theme} className="flex flex-col">
-      <header className="sticky top-0 z-20 flex items-center gap-3 px-3 py-3 sm:px-6">
-        {onExit && (
-          <PillButton theme={theme} onClick={onExit} aria-label="Exit">
-            <X className="h-5 w-5" />
-          </PillButton>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold opacity-80">{title}</div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full" style={{ background: `${theme.accent}33` }}>
-            <div className="h-full rounded-full transition-all duration-500" style={{ width: `${progress}%`, background: theme.accent }} />
-          </div>
-        </div>
-        <span className="rounded-full px-3 py-1.5 text-sm font-semibold tabular-nums" style={{ background: theme.cardBg }}>
-          {index + 1} / {questions.length}
-        </span>
-        {presenter && (
-          <PillButton theme={theme} onClick={toggleFullscreen} aria-label="Toggle fullscreen" className="hidden sm:flex">
-            {fullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
-          </PillButton>
-        )}
-      </header>
+    <ThemedStage theme={theme} className="flex h-dvh max-h-dvh flex-col overflow-hidden">
+      <PlayerHeader
+        title={title}
+        theme={theme}
+        progress={progress}
+        index={index}
+        total={questions.length}
+        showQuizTitle={showQuizTitle}
+        showProgress={showProgress}
+        presenter={presenter}
+        fullscreen={fullscreen}
+        onExit={onExit}
+        onToggleFullscreen={toggleFullscreen}
+      />
 
       <main
         className={cn(
-          'mx-auto flex w-full flex-1 flex-col justify-center px-3 pt-2 pb-28 sm:px-6',
-          STAGE_WIDTHS[display.width],
-          fill && 'sm:justify-start sm:pb-24',
+          'relative mx-auto flex w-full min-h-0 flex-1 flex-col px-3 pb-14 sm:px-6',
+          headerInFlow ? 'pt-2' : 'pt-12',
+          fill && 'sm:pb-12',
         )}
       >
-        <div key={q.id} className={cn('animate-slide-up', fill && 'sm:flex sm:flex-1 sm:flex-col')}>
-          <QuestionCard
-            fill={fill}
-            question={q}
-            solution={solution}
-            settings={settings}
-            answer={answers[q.id]}
-            onAnswer={(a: Answer) => setAnswers((s) => ({ ...s, [q.id]: a }))}
-            interactive={interactive}
-            locked={phase !== 'answering'}
-          />
+        <div key={q.id} className={cn('flex min-h-0 flex-1 flex-col animate-slide-up', fill && 'sm:min-h-0 sm:flex-1')}>
+          <ItemPlacement layout={q.placement} display={display} fill={fill}>
+            <QuestionCard
+              fill={fill}
+              number={scoredNumber ?? undefined}
+              question={q}
+              solution={solution}
+              settings={itemSettings}
+              answer={answers[q.id]}
+              onAnswer={(a: Answer) => setAnswers((s) => ({ ...s, [q.id]: a }))}
+              interactive={interactive && !isInfo}
+              locked={phase !== 'answering'}
+            />
+          </ItemPlacement>
         </div>
 
         {phase === 'revealed' && interactive && result && (
@@ -276,7 +277,7 @@ export function QuizPlayer({ title, questions, settings, mode, reveal, onFinish,
 
       <footer
         className={cn(
-          'fixed inset-x-0 bottom-0 z-20 flex items-center justify-center gap-2 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-3',
+          'fixed inset-x-0 bottom-0 z-20 flex items-center justify-center gap-1.5 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:gap-2',
           timerVisible && settings.timer.position === 'bottom-left' && 'pl-24 sm:pl-40 md:pl-3',
           timerVisible && settings.timer.position === 'bottom-right' && 'pr-24 sm:pr-40 md:pr-3',
         )}
@@ -284,36 +285,41 @@ export function QuizPlayer({ title, questions, settings, mode, reveal, onFinish,
         {presenter ? (
           <>
             <PillButton theme={theme} onClick={prev} disabled={index === 0} aria-label="Previous">
-              <ChevronLeft className="h-6 w-6" />
+              <ChevronLeft className="h-5 w-5" />
             </PillButton>
             {seconds > 0 && phase === 'answering' && (
               <PillButton theme={theme} onClick={() => setPaused((p) => !p)} aria-label={paused ? 'Resume timer' : 'Pause timer'}>
-                {paused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
+                {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
               </PillButton>
             )}
             {seconds > 0 && phase !== 'answering' && (
               <PillButton theme={theme} onClick={restartTimer} aria-label="Restart timer">
-                <RotateCcw className="h-5 w-5" />
+                <RotateCcw className="h-4 w-4" />
               </PillButton>
             )}
-            {phase !== 'revealed' && (
+            {phase !== 'revealed' && !isInfo && (
               <ActionButton theme={theme} onClick={() => void doReveal(q)} variant="soft">
-                <Eye className="h-5 w-5" /> Show answer
+                <Eye className="h-4 w-4" /> Show answer
               </ActionButton>
             )}
             <ActionButton theme={theme} onClick={next}>
-              {isLast ? 'Finish' : 'Next'} <ChevronRight className="h-5 w-5" />
+              {isLast ? 'Finish' : isInfo ? 'Continue' : 'Next'} <ChevronRight className="h-4 w-4" />
             </ActionButton>
           </>
+        ) : isInfo ? (
+          <ActionButton theme={theme} onClick={next} wide>
+            {isLast ? 'See results' : 'Continue'}
+            <ChevronRight className="h-4 w-4" />
+          </ActionButton>
         ) : phase === 'answering' ? (
           <ActionButton theme={theme} onClick={() => void lock('submit')} disabled={!hasAnswer && seconds === 0} wide>
             {revealAllowed ? 'Check answer' : isLast ? 'Submit quiz' : 'Next'}
-            <ChevronRight className="h-5 w-5" />
+            <ChevronRight className="h-4 w-4" />
           </ActionButton>
         ) : (
           <ActionButton theme={theme} onClick={next} disabled={busy} wide>
             {busy ? 'Submitting…' : isLast ? 'See results' : 'Next question'}
-            <ChevronRight className="h-5 w-5" />
+            <ChevronRight className="h-4 w-4" />
           </ActionButton>
         )}
       </footer>
@@ -360,7 +366,7 @@ function PillButton({
     <button
       type="button"
       className={cn(
-        'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-85 disabled:opacity-40',
+        'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-85 disabled:opacity-40',
         className,
       )}
       style={{ background: theme.cardBg, color: theme.textColor }}
@@ -380,7 +386,7 @@ function ActionButton({
     <button
       type="button"
       className={cn(
-        'flex h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-opacity hover:opacity-90 disabled:opacity-50',
+        'flex h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50',
         wide && 'w-full max-w-sm',
         className,
       )}

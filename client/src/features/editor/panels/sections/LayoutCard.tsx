@@ -31,6 +31,9 @@ export function LayoutCard({ settings, onChange }: { settings: QuizSettings; onC
           <Toggle checked={display.choiceBorders} onChange={(choiceBorders) => set({ choiceBorders })} label="Borders around choices" description="Selected and revealed answers are always outlined." />
           <Toggle checked={display.showQuestionType} onChange={(showQuestionType) => set({ showQuestionType })} label="Show question type" description="The small label above the question, like “Multiple choice”." />
           <Toggle checked={display.showPoints} onChange={(showPoints) => set({ showPoints })} label="Show points" description="How many points the question is worth." />
+          <Toggle checked={display.showQuizTitle} onChange={(showQuizTitle) => set({ showQuizTitle })} label="Show quiz name" description="The quiz title at the top of the screen while playing or presenting." />
+          <Toggle checked={display.showProgress} onChange={(showProgress) => set({ showProgress })} label="Show progress" description="The question number (1 / 10) and the progress bar at the top." />
+          <Toggle checked={display.showQuestionNumber} onChange={(showQuestionNumber) => set({ showQuestionNumber })} label="Show question number" description="The “Question 1” label on the card." />
         </div>
       </div>
     </Card>

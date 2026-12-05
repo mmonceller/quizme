@@ -1,3 +1,4 @@
+import { DEFAULT_FILL_BLANK_LINE_SPACING } from '@shared/fillBlankLayout';
 import type { BaseQuestion, Question, QuestionType } from '@shared/types';
 import { DEFAULT_MAZE_OPTIONS, DEFAULT_WORD_SEARCH_OPTIONS } from '@shared/puzzles/defaults';
 import { generateMaze } from '@shared/puzzles/maze';
@@ -21,7 +22,16 @@ export function createQuestion(type: QuestionType): Question {
     case 'identification':
       return { ...base(type), answers: [''], caseSensitive: false };
     case 'fill_blank':
-      return { ...base(type, 'Fill in the blanks.'), text: '', caseSensitive: false };
+      return {
+        ...base(type, 'Fill in the blanks.'),
+        text: '',
+        caseSensitive: false,
+        letterBlanks: false,
+        columns: 'one',
+        questionSide: 'left',
+        sideText: '',
+        lineSpacing: DEFAULT_FILL_BLANK_LINE_SPACING,
+      };
     case 'matching':
       return { ...base(type, 'Match each item on the left with the correct answer.'), pairs: Array.from({ length: 3 }, () => ({ id: uid(), left: '', right: '' })) };
     case 'enumeration':
@@ -41,6 +51,8 @@ export function createQuestion(type: QuestionType): Question {
       const seed = randomSeed();
       return { ...base(type, 'Find your way from start to finish.'), timerSeconds: 120, options, seed, ...generateMaze(options, seed) };
     }
+    case 'info':
+      return { ...base(type), body: '', points: 0, timerSeconds: 0 };
   }
 }
 

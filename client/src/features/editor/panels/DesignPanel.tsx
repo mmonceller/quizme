@@ -12,12 +12,13 @@ import { LivePreview } from '../components/LivePreview';
 import { LayoutCard } from './sections/LayoutCard';
 
 interface Props {
+  title?: string;
   settings: QuizSettings;
   onChange: (patch: Partial<QuizSettings>) => void;
   sampleQuestion: Question | undefined;
 }
 
-export function DesignPanel({ settings, onChange, sampleQuestion }: Props) {
+export function DesignPanel({ title, settings, onChange, sampleQuestion }: Props) {
   const theme = settings.theme;
   const setTheme = (patch: Partial<Theme>) => onChange({ theme: { ...theme, ...patch } });
   const [bgTab, setBgTab] = useState<'color' | 'gradient' | 'image'>(theme.backgroundImage ? 'image' : 'color');
@@ -148,7 +149,7 @@ export function DesignPanel({ settings, onChange, sampleQuestion }: Props) {
       </div>
 
       <div className="xl:sticky xl:top-32 xl:self-start">
-        <LivePreview question={sampleQuestion} settings={settings} />
+        <LivePreview question={sampleQuestion} settings={settings} title={title} />
       </div>
     </div>
   );

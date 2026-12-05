@@ -1,6 +1,7 @@
 import type { Question, QuizSettings } from './types.ts';
 
 export function shouldReveal(q: Question, settings: QuizSettings): boolean {
+  if (q.type === 'info') return false;
   if (q.revealAnswer === 'show') return true;
   if (q.revealAnswer === 'hide') return false;
   return settings.revealAnswers;

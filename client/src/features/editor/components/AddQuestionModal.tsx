@@ -1,6 +1,6 @@
 import type { QuestionType } from '@shared/types';
 import { Modal } from '@/components/ui';
-import { QUESTION_GROUPS, QUESTION_TYPES } from './questionTypes';
+import { INFO_CARD_TYPE, QUESTION_GROUPS, QUESTION_TYPES } from './questionTypes';
 
 export function AddQuestionModal({
   open,
@@ -12,7 +12,7 @@ export function AddQuestionModal({
   onPick: (type: QuestionType) => void;
 }) {
   return (
-    <Modal open={open} onClose={onClose} title="Add a question" description="Choose a question type." size="lg">
+    <Modal open={open} onClose={onClose} title="Add to the quiz" description="Choose a question type, or insert an info card between questions." size="lg">
       <div className="space-y-5">
         {QUESTION_GROUPS.map(({ group, label }) => (
           <section key={group}>
@@ -45,6 +45,25 @@ export function AddQuestionModal({
             </div>
           </section>
         ))}
+        <section>
+          <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Between questions</h3>
+          <button
+            type="button"
+            onClick={() => {
+              onPick(INFO_CARD_TYPE.type);
+              onClose();
+            }}
+            className="group flex w-full items-center gap-3.5 rounded-lg border border-dashed border-slate-300 p-3.5 text-left transition-colors hover:border-brand-600 hover:bg-brand-50/40"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-600 group-hover:border-brand-200 group-hover:text-brand-700">
+              <INFO_CARD_TYPE.icon className="h-4.5 w-4.5" />
+            </span>
+            <span>
+              <span className="block text-sm font-medium text-slate-900">{INFO_CARD_TYPE.label}</span>
+              <span className="block text-[13px] text-slate-500">{INFO_CARD_TYPE.description}</span>
+            </span>
+          </button>
+        </section>
       </div>
     </Modal>
   );

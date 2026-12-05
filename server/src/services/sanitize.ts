@@ -23,7 +23,7 @@ export function stripAnswers(q: Question): Question {
     case 'identification':
       return { ...q, answers: [] };
     case 'fill_blank':
-      return { ...q, text: hideBlankAnswers(q.text) };
+      return { ...q, text: hideBlankAnswers(q.text, !!q.letterBlanks) };
     case 'matching':
       return {
         ...q,
@@ -44,6 +44,8 @@ export function stripAnswers(q: Question): Question {
             wordHashes: q.words.map(wordHash),
           };
     case 'maze':
+      return q;
+    case 'info':
       return q;
   }
 }

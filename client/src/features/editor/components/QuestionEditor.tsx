@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { ChevronDown, Copy, Paintbrush, Timer as TimerIcon, Trash2 } from 'lucide-react';
 import { wordSearchTotal } from '@shared/puzzles/wordSearch';
 import type { Question, QuizSettings } from '@shared/types';
-import { Field, Input, Select, Textarea, Toggle } from '@/components/ui';
+import { Field, Input, Select, Textarea } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { TypeEditor } from '../questionEditors/TypeEditor';
+import { itemDesignSummary, ItemDesignEditor } from '../design/ItemDesignEditor';
 import { ImageUpload } from './ImageUpload';
-import { StyleEditor } from './StyleEditor';
+import { QuestionImageFitPicker } from './QuestionImageFitPicker';
 import { typeMeta } from './questionTypes';
 import { questionWarning } from '../state/questionWarnings';
 import { IconAlert } from '@/components/icons';
@@ -23,6 +24,7 @@ interface Props {
 export function QuestionEditor({ question: q, index, settings, onChange, onDuplicate, onDelete }: Props) {
   const meta = typeMeta(q.type);
   const warning = questionWarning(q);
+  const isInfo = q.type === 'info';
 
   return (
     <div className="space-y-4">
@@ -32,7 +34,7 @@ export function QuestionEditor({ question: q, index, settings, onChange, onDupli
             <meta.icon className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-xs text-slate-500">Question {index + 1}</div>
+            <div className="text-xs text-slate-500">{isInfo ? `Card · position ${index + 1}` : `Question ${index + 1}`}</div>
             <div className="text-sm font-semibold text-slate-900">{meta.label}</div>
           </div>
           <button onClick={onDuplicate} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800" title="Duplicate question" aria-label="Duplicate question">
@@ -44,18 +46,29 @@ export function QuestionEditor({ question: q, index, settings, onChange, onDupli
         </div>
 
         <div className="space-y-4 p-4 sm:p-6">
-          <Field label={q.type === 'fill_blank' ? 'Instructions (optional)' : 'Question'}>
+          <Field label={isInfo ? 'Heading' : q.type === 'fill_blank' ? 'Instructions (optional)' : 'Question'}>
             <Textarea
               value={q.prompt}
               onChange={(e) => onChange({ prompt: e.target.value })}
-              placeholder={q.type === 'true_false' ? 'e.g. The Earth is flat.' : 'Type your question here…'}
-              className="min-h-[80px] text-[15px]"
+              placeholder={
+                isInfo ? 'e.g. Part 2 — Vocabulary' : q.type === 'true_false' ? 'e.g. The Earth is flat.' : 'Type your question here…'
+              }
+              className="min-h-[80px] whitespace-pre-wrap text-[15px]"
             />
           </Field>
-          <ImageUpload value={q.image} onChange={(image) => onChange({ image })} label="Add image to question" />
+          {isInfo && <TypeEditor q={q} onChange={onChange} />}
+          <div className="space-y-3">
+            <ImageUpload
+              value={q.image}
+              onChange={(image) => onChange({ image })}
+              label={isInfo ? 'Add image' : q.type === 'fill_blank' && q.columns === 'two' ? 'Add image (shown beside the blanks)' : 'Add image to question'}
+            />
+            {q.image && <QuestionImageFitPicker value={q.imageFit} onChange={(imageFit) => onChange({ imageFit })} />}
+          </div>
         </div>
       </div>
 
+      {!isInfo && (
       <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
         <h3 className="mb-4 text-sm font-semibold text-slate-900">Answer</h3>
         <TypeEditor q={q} onChange={onChange} />
@@ -65,6 +78,7 @@ export function QuestionEditor({ question: q, index, settings, onChange, onDupli
           </p>
         )}
       </div>
+      )}
 
       <QuestionOptions q={q} settings={settings} onChange={onChange} />
     </div>
@@ -101,9 +115,9 @@ function QuestionOptions({ q, settings, onChange }: { q: Question; settings: Qui
 
   return (
     <>
-      <Collapsible icon={<TimerIcon className="h-4 w-4" />} title="Points, timer & answer reveal" summary={`${q.points} pt · ${timerSummary} · Reveal: ${revealSummary}`}>
+      <Collapsible icon={<TimerIcon className="h-4 w-4" />} title={q.type === 'info' ? 'Timer' : 'Points, timer & answer reveal'} summary={q.type === 'info' ? timerSummary : `${q.points} pt · ${timerSummary} · Reveal: ${revealSummary}`}>
         <div className="grid gap-4 sm:grid-cols-2">
-          {q.type === 'word_search' ? (
+          {q.type === 'info' ? null : q.type === 'word_search' ? (
             <Field label="Points" hint="Sum of the word points set in the Answer section">
               <Input type="number" value={wordSearchTotal(q)} disabled readOnly />
             </Field>
@@ -112,6 +126,7 @@ function QuestionOptions({ q, settings, onChange }: { q: Question; settings: Qui
               <Input type="number" min={0} max={100} step={0.5} value={q.points} onChange={(e) => onChange({ points: Math.max(0, Number(e.target.value) || 0) })} />
             </Field>
           )}
+          {q.type !== 'info' && (
           <Field label="Show correct answer after timer" hint="Override for harder or trickier questions">
             <Select value={q.revealAnswer} onChange={(e) => onChange({ revealAnswer: e.target.value as Question['revealAnswer'] })}>
               <option value="inherit">Use quiz setting ({settings.revealAnswers ? 'show' : 'hide'})</option>
@@ -119,6 +134,7 @@ function QuestionOptions({ q, settings, onChange }: { q: Question; settings: Qui
               <option value="hide">Never show</option>
             </Select>
           </Field>
+          )}
           <Field
             label="Timer for this question"
             hint={settings.timer.enabled ? undefined : 'Turn on the timer in the Settings tab to use this.'}
@@ -157,37 +173,8 @@ function QuestionOptions({ q, settings, onChange }: { q: Question; settings: Qui
         </div>
       </Collapsible>
 
-      <Collapsible
-        icon={<Paintbrush className="h-4 w-4" />}
-        title="Text style for this question"
-        summary={q.questionStyle || q.choiceStyle ? 'Custom style' : 'Using quiz style (change it in the Design tab)'}
-      >
-        <div className="space-y-6">
-          <div>
-            <Toggle
-              checked={!!q.questionStyle}
-              onChange={(on) => onChange({ questionStyle: on ? { ...settings.questionStyle } : undefined })}
-              label="Custom question text style"
-            />
-            {q.questionStyle && (
-              <div className="mt-3">
-                <StyleEditor value={{ ...settings.questionStyle, ...q.questionStyle }} onChange={(questionStyle) => onChange({ questionStyle })} />
-              </div>
-            )}
-          </div>
-          <div>
-            <Toggle
-              checked={!!q.choiceStyle}
-              onChange={(on) => onChange({ choiceStyle: on ? { ...settings.choiceStyle } : undefined })}
-              label="Custom answer/choice text style"
-            />
-            {q.choiceStyle && (
-              <div className="mt-3">
-                <StyleEditor value={{ ...settings.choiceStyle, ...q.choiceStyle }} onChange={(choiceStyle) => onChange({ choiceStyle })} />
-              </div>
-            )}
-          </div>
-        </div>
+      <Collapsible icon={<Paintbrush className="h-4 w-4" />} title="Design & placement for this item" summary={itemDesignSummary(q)}>
+        <ItemDesignEditor question={q} settings={settings} onChange={onChange} />
       </Collapsible>
     </>
   );

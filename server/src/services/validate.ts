@@ -23,6 +23,7 @@ const TYPES: QuestionType[] = [
   'sequencing',
   'word_search',
   'maze',
+  'info',
 ];
 
 export function requireString(value: unknown, field: string, max = 200): string {

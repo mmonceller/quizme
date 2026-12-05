@@ -100,6 +100,17 @@ export const quizApi = {
     http.post(`/quizzes/${id}/move`, { groupId, folderId }),
   duplicate: (id: string, groupId: string, folderId: string | null) =>
     http.post<{ quiz: Quiz }>(`/quizzes/${id}/duplicate`, { groupId, folderId }),
+  export: async (id: string) => {
+    const { blob, filename } = await http.download(`/quizzes/${id}/export`);
+    return { blob, filename: filename ?? 'quiz.quizgame.json' };
+  },
+  import: (groupId: string, folderId: string | null, file: File) => {
+    const fd = new FormData();
+    fd.append('groupId', groupId);
+    if (folderId) fd.append('folderId', folderId);
+    fd.append('file', file);
+    return http.post<{ quiz: Quiz }>('/quizzes/import', fd);
+  },
 
   shares: (id: string) => http.get<{ shares: QuizShare[] }>(`/quizzes/${id}/shares`),
   share: (id: string, userId: string, permission: 'view' | 'edit') =>

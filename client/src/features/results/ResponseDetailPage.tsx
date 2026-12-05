@@ -7,6 +7,8 @@ import { useToast } from '@/components/feedback/ToastProvider';
 import { Button, Card, EmptyState, PageLoader } from '@/components/ui';
 import { cn, formatDate, formatDuration } from '@/lib/utils';
 import { IconCheckCircle, IconCrossCircle, IconPartialCircle, IconSearchEmpty } from '@/components/icons';
+import { questionNumber } from '@shared/items';
+import { withItemSettings } from '@shared/itemAppearance';
 import { QuestionCard } from '@/features/player/components/QuestionCard';
 import { ThemedBackdrop } from '@/features/player/theme/ThemedStage';
 import { QuizPageHeader, ScorePill, VersionBadge } from './components/QuizPageHeader';
@@ -91,10 +93,11 @@ export function ResponseDetailPage() {
       <ThemedBackdrop theme={r.snapshot.settings.theme} className="space-y-6">
         {r.snapshot.questions.map((q, i) => {
           const res = r.results[q.id];
-          const status = res?.correct ? 'correct' : res?.earned ? 'partial' : 'wrong';
+          const status = q.type === 'info' ? null : res?.correct ? 'correct' : res?.earned ? 'partial' : 'wrong';
           const StatusIcon = status === 'correct' ? IconCheckCircle : status === 'partial' ? IconPartialCircle : IconCrossCircle;
           return (
             <div key={q.id}>
+              {status && (
               <div className="mb-2 flex items-center gap-2 text-[13px] font-medium">
                 <span
                   className={cn(
@@ -111,7 +114,17 @@ export function ResponseDetailPage() {
                   {res?.earned ?? 0} / {res?.max ?? q.points} pts
                 </span>
               </div>
-              <QuestionCard number={i + 1} question={q} solution={q} settings={r.snapshot.settings} answer={r.answers[q.id]} interactive locked compact />
+              )}
+              <QuestionCard
+                number={questionNumber(r.snapshot.questions, i) ?? undefined}
+                question={q}
+                solution={q}
+                settings={withItemSettings(r.snapshot.settings, q)}
+                answer={r.answers[q.id]}
+                interactive
+                locked
+                compact
+              />
             </div>
           );
         })}

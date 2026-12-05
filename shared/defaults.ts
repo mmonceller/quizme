@@ -1,5 +1,5 @@
 import { THEME_PRESETS, themeFromPreset } from './themes.ts';
-import type { DisplaySettings, EndScreenSettings, QuizSettings, TextStyle } from './types.ts';
+import type { DisplaySettings, EndScreenSettings, ItemLayout, QuizSettings, TextStyle, Theme } from './types.ts';
 
 export const DEFAULT_DISPLAY: DisplaySettings = {
   width: 'wide',
@@ -7,6 +7,17 @@ export const DEFAULT_DISPLAY: DisplaySettings = {
   choiceBorders: true,
   showQuestionType: true,
   showPoints: true,
+  showQuizTitle: true,
+  showProgress: true,
+  showQuestionNumber: true,
+};
+
+export const DEFAULT_ITEM_LAYOUT: ItemLayout = {
+  alignX: 'center',
+  alignY: 'center',
+  x: null,
+  y: null,
+  width: null,
 };
 
 export const DEFAULT_END_SCREEN: EndScreenSettings = {
@@ -75,4 +86,16 @@ export function withDefaultSettings(partial: Partial<QuizSettings> | undefined):
     display: { ...d.display, ...partial.display },
     endScreen: { ...d.endScreen, ...partial.endScreen },
   };
+}
+
+export function mergeTheme(base: Theme, override?: Partial<Theme>): Theme {
+  return override ? { ...base, ...override } : base;
+}
+
+export function mergeDisplay(base: DisplaySettings, override?: Partial<DisplaySettings>): DisplaySettings {
+  return { ...DEFAULT_DISPLAY, ...base, ...override };
+}
+
+export function mergeLayout(override?: Partial<ItemLayout>): ItemLayout {
+  return { ...DEFAULT_ITEM_LAYOUT, ...override };
 }

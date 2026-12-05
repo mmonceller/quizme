@@ -79,6 +79,10 @@ export interface TimerSettings {
 export type StageWidth = 'standard' | 'wide' | 'full';
 /** card = panel with border, borderless = panel only, none = content sits directly on the background */
 export type CardStyle = 'card' | 'borderless' | 'none';
+export type AlignX = 'left' | 'center' | 'right';
+export type AlignY = 'top' | 'center' | 'bottom';
+/** How a question image is sized in its column. Default keeps the uploaded size (with a height cap). */
+export type QuestionImageFit = 'original' | 'fit' | 'fill';
 
 export interface DisplaySettings {
   width: StageWidth;
@@ -86,6 +90,26 @@ export interface DisplaySettings {
   choiceBorders: boolean;
   showQuestionType: boolean;
   showPoints: boolean;
+  /** Quiz title in the play / present header. Default true. */
+  showQuizTitle: boolean;
+  /** Question counter (1 / 10) and progress bar in the header. Default true. */
+  showProgress: boolean;
+  /** “Question 1” label on the card. Default true. */
+  showQuestionNumber: boolean;
+}
+
+/**
+ * Where this item sits on the stage. `x`/`y` are the center of the content as a
+ * percent of the stage (0–100); when they are set the item is placed freely so
+ * it can line up with a background image. Otherwise `alignX`/`alignY` are used.
+ */
+export interface ItemLayout {
+  alignX: AlignX;
+  alignY: AlignY;
+  x: number | null;
+  y: number | null;
+  /** Content width as % of the stage. null = use the quiz width setting. */
+  width: number | null;
 }
 
 export interface EndScreenSettings {
@@ -122,19 +146,28 @@ export type QuestionType =
   | 'enumeration'
   | 'sequencing'
   | 'word_search'
-  | 'maze';
+  | 'maze'
+  | 'info';
 
 export interface BaseQuestion {
   id: string;
   type: QuestionType;
   prompt: string;
   image: string | null;
+  /** Fit scales the image down to the column; fill scales it up to cover the column. */
+  imageFit?: QuestionImageFit;
   points: number;
   /** null = use quiz default, 0 = no timer for this question */
   timerSeconds: number | null;
   revealAnswer: 'inherit' | 'show' | 'hide';
   questionStyle?: Partial<TextStyle>;
   choiceStyle?: Partial<TextStyle>;
+  /** Per-item placement on the stage (alignment and free positioning). */
+  placement?: Partial<ItemLayout>;
+  /** Per-item theme overrides (background, colors, font). */
+  theme?: Partial<Theme>;
+  /** Per-item display overrides (width, card style, chrome). */
+  display?: Partial<DisplaySettings>;
 }
 
 export interface Choice {
@@ -176,11 +209,26 @@ export interface IdentificationQuestion extends BaseQuestion {
   caseSensitive: boolean;
 }
 
+/** One column stacks the passage; two columns put it beside an image or extra text. */
+export type FillBlankColumns = 'one' | 'two';
+/** Which side the fill-in passage occupies in a two-column layout. */
+export type FillBlankQuestionSide = 'left' | 'right';
+
 export interface FillBlankQuestion extends BaseQuestion {
   type: 'fill_blank';
   /** sentence with blanks written as [[answer]] or [[answer|alternate]] */
   text: string;
   caseSensitive: boolean;
+  /** When true, each letter of the answer is shown as its own box (a length clue). */
+  letterBlanks?: boolean;
+  /** Default `one` (stacked). `two` places the passage beside the image / other text. */
+  columns?: FillBlankColumns;
+  /** Side that holds the fill-in passage when `columns` is `two`. Default left. */
+  questionSide?: FillBlankQuestionSide;
+  /** Extra copy shown with the image on the other side of a two-column layout. */
+  sideText?: string;
+  /** CSS line-height for the passage. Default 1.45. */
+  lineSpacing?: number;
 }
 
 export interface MatchingPair {
@@ -278,6 +326,12 @@ export type Cell = [row: number, col: number];
 /** What marks the maze start or finish: the default dot, a built-in picture, or an uploaded image. */
 export type MazeMarker = { type: 'dot' } | { type: 'preset'; id: string } | { type: 'image'; url: string };
 
+/** Unscored slide that can sit anywhere in the quiz (section intro, extra info, etc.). */
+export interface InfoQuestion extends BaseQuestion {
+  type: 'info';
+  body: string;
+}
+
 export interface MazeQuestion extends BaseQuestion {
   type: 'maze';
   options: MazeOptions;
@@ -299,7 +353,8 @@ export type Question =
   | EnumerationQuestion
   | SequencingQuestion
   | WordSearchQuestion
-  | MazeQuestion;
+  | MazeQuestion
+  | InfoQuestion;
 
 /* ---------- Answers ---------- */
 

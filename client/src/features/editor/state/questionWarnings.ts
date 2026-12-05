@@ -5,7 +5,7 @@ import { unplacedWords } from '../questionEditors/wordSearch/unplacedWords';
 
 /** Returns a friendly hint when a question isn't ready to be played yet. */
 export function questionWarning(q: Question): string | null {
-  if (!q.prompt.trim() && q.type !== 'fill_blank') return 'Add the question text';
+  if (!q.prompt.trim() && q.type !== 'fill_blank' && q.type !== 'info') return 'Add the question text';
   switch (q.type) {
     case 'multiple_choice':
       if (q.choices.filter((c) => c.text.trim() || c.image).length < 2) return 'Add at least two choices';
@@ -30,6 +30,8 @@ export function questionWarning(q: Question): string | null {
       if (new Set(words).size < words.length) return 'Remove duplicate words';
       return unplacedWords(q).length ? "Some words don't fit in the grid" : null;
     }
+    case 'info':
+      return q.prompt.trim() || q.body.trim() || q.image ? null : 'Add a heading, text, or image';
     default:
       return null;
   }

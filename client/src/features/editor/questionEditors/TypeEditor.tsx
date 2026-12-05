@@ -8,6 +8,7 @@ import { EnumerationEditor } from './EnumerationEditor';
 import { SequencingEditor } from './SequencingEditor';
 import { WordSearchEditor } from './wordSearch';
 import { MazeEditor } from './maze';
+import { InfoCardEditor } from './InfoCardEditor';
 
 export function TypeEditor({ q, onChange }: { q: Question; onChange: (patch: Partial<Question>) => void }) {
   switch (q.type) {
@@ -29,5 +30,7 @@ export function TypeEditor({ q, onChange }: { q: Question; onChange: (patch: Par
       return <WordSearchEditor q={q} onChange={onChange} />;
     case 'maze':
       return <MazeEditor q={q} onChange={onChange} />;
+    case 'info':
+      return <InfoCardEditor q={q} onChange={onChange} />;
   }
 }

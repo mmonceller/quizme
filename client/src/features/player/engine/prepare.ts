@@ -1,4 +1,5 @@
 import type { AnswerMap, Question, QuizSettings } from '@shared/types';
+import { shuffleKeepingSections } from '@shared/items';
 import { shuffle } from '@/lib/utils';
 
 function shuffleAway<T extends { id: string }>(items: T[]): T[] {
@@ -15,7 +16,7 @@ function shuffleAway<T extends { id: string }>(items: T[]): T[] {
  * arrive with sequencing items and matching options already shuffled by the server.
  */
 export function prepareQuestions(questions: Question[], settings: QuizSettings, sanitized: boolean): Question[] {
-  const ordered = settings.shuffleQuestions ? shuffle(questions) : [...questions];
+  const ordered = settings.shuffleQuestions ? shuffleKeepingSections(questions, shuffle) : [...questions];
   return ordered.map((q) => {
     switch (q.type) {
       case 'multiple_choice':

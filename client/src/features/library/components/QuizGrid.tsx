@@ -8,6 +8,7 @@ import { useUser } from '@/context/AuthContext';
 import { QuizCard, type QuizAction } from './QuizCard';
 import { LocationPickerModal } from './LocationPickerModal';
 import { ShareModal } from './ShareModal';
+import { exportQuiz } from '../transfer/exportQuiz';
 
 /** Grid of quiz cards plus the dialogs for their menu actions. */
 export function QuizGrid({ quizzes, onChanged }: { quizzes: QuizSummary[]; onChanged: () => void }) {
@@ -38,6 +39,15 @@ export function QuizGrid({ quizzes, onChanged }: { quizzes: QuizSummary[]; onCha
       if (!(await confirm({ title: 'Remove from your shared list?', confirmLabel: 'Remove', danger: true }))) return;
       await quizApi.unshare(quiz.id, user.id);
       onChanged();
+      return;
+    }
+    if (action === 'export') {
+      try {
+        await exportQuiz(quiz.id);
+        toast('Quiz exported');
+      } catch (err) {
+        toast(errorMessage(err), 'error');
+      }
       return;
     }
     setActive({ action, quiz });

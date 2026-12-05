@@ -16,6 +16,7 @@ import { FolderTree } from './components/FolderTree';
 import { GroupFormModal } from './components/GroupFormModal';
 import { NameModal } from './components/NameModal';
 import { CreateQuizModal } from './components/CreateQuizModal';
+import { ImportQuizButton } from './transfer/ImportQuizButton';
 import { QuizGrid } from './components/QuizGrid';
 
 export function GroupPage() {
@@ -150,6 +151,7 @@ export function GroupPage() {
               <Button variant="secondary" onClick={() => setNewFolder(true)} icon={<FolderPlus className="h-4 w-4" />}>
                 <span className="hidden sm:inline">New folder</span>
               </Button>
+              <ImportQuizButton groupId={group.id} folderId={folderId} onImported={reload} compact />
               <Button onClick={() => setNewQuiz(true)} icon={<Plus className="h-4 w-4" />}>
                 New quiz
               </Button>
@@ -194,6 +196,7 @@ export function GroupPage() {
                   <Button variant="secondary" onClick={() => setNewFolder(true)} icon={<FolderPlus className="h-4 w-4" />}>
                     New folder
                   </Button>
+                  <ImportQuizButton groupId={group.id} folderId={folderId} onImported={reload} />
                   <Button onClick={() => setNewQuiz(true)} icon={<Plus className="h-4 w-4" />}>
                     New quiz
                   </Button>

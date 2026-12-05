@@ -1,6 +1,7 @@
 import type { Db } from '../db/database.ts';
+import { uniqueUploadId } from './uniqueFilename.ts';
 import { badRequest } from '../utils/http.ts';
-import { newId, now } from '../utils/ids.ts';
+import { now } from '../utils/ids.ts';
 
 const ALLOWED = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']);
 
@@ -18,7 +19,7 @@ export function imageField(value: unknown): File | null {
 }
 
 export async function saveUpload(db: Db, file: File, ownerId: string | null): Promise<string> {
-  const id = newId();
+  const id = await uniqueUploadId(db, file.name || 'image', file.type);
   await db.run(
     'INSERT INTO uploads (id, owner_id, content_type, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     id,

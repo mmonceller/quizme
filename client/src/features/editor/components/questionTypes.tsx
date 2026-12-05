@@ -1,4 +1,4 @@
-import { ArrowDownUp, CheckSquare, Grid3x3, Link2, ListOrdered, PenLine, Route, TextCursorInput, ToggleLeft } from 'lucide-react';
+import { ArrowDownUp, CheckSquare, Grid3x3, Info, Link2, ListOrdered, PenLine, Route, TextCursorInput, ToggleLeft } from 'lucide-react';
 import type { QuestionType } from '@shared/types';
 
 export type QuestionGroup = 'standard' | 'puzzle';
@@ -26,4 +26,14 @@ export const QUESTION_GROUPS: { group: QuestionGroup; label: string }[] = [
   { group: 'puzzle', label: 'Puzzles' },
 ];
 
-export const typeMeta = (type: QuestionType) => QUESTION_TYPES.find((t) => t.type === type)!;
+export const INFO_CARD_TYPE: (typeof QUESTION_TYPES)[number] = {
+  type: 'info',
+  label: 'Info card',
+  description: 'A slide between questions for extra context or a section intro',
+  icon: Info,
+  group: 'standard',
+};
+
+export const ALL_ITEM_TYPES = [...QUESTION_TYPES, INFO_CARD_TYPE];
+
+export const typeMeta = (type: QuestionType) => ALL_ITEM_TYPES.find((t) => t.type === type)!;
