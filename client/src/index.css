@@ -68,6 +68,21 @@ svg.lucide {
   padding-bottom: max(env(safe-area-inset-bottom), 0px);
 }
 
+@keyframes water-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.water-drift {
+  animation: water-drift 2.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water-drift {
+    animation: none;
+  }
+}
+
 .scrollbar-thin {
   scrollbar-width: thin;
 }

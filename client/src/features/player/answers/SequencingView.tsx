@@ -10,7 +10,8 @@ export function SequencingView({ q, solution, answer, onChange, interactive, loc
   const textOf = (id: string) => q.items.find((i) => i.id === id)?.text ?? solution?.items.find((i) => i.id === id)?.text ?? '';
   const showCorrectOrder = solution && !interactive;
   const rows = showCorrectOrder ? solution.items.map((i) => i.id) : order;
-  const canMove = interactive && !locked;
+  // Presentation mode does not collect answers, but the presenter can still reorder until the answer is shown.
+  const canMove = !locked;
   const { listRef, dragId, offset, itemProps } = useDragReorder(order, onChange, canMove);
 
   return (

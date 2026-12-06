@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { Toggle } from '@/components/ui';
 import { cn } from '@/lib/utils';
-import type { QuestionListProps } from './types';
+import { BatchActions } from './BatchActions';
 import { SortableQuestions } from './SortableQuestions';
+import type { QuestionListProps } from './types';
+import { useQuestionSelection } from './useQuestionSelection';
 
 export function DesktopQuestionList({
   questions,
@@ -16,24 +17,9 @@ export function DesktopQuestionList({
   onDeleteMany,
   onAdd,
 }: QuestionListProps) {
-  const [selecting, setSelecting] = useState(false);
-  const [checked, setChecked] = useState<Set<string>>(() => new Set());
-  const ids = [...checked].filter((id) => questions.some((q) => q.id === id));
-  const allChecked = questions.length > 0 && ids.length === questions.length;
-
-  const setSelectingMode = (on: boolean) => {
-    setSelecting(on);
-    if (!on) setChecked(new Set());
-  };
-
-  const toggle = (id: string) => {
-    setChecked((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  const { selecting, setSelectingMode, checked, ids, allChecked, toggle, toggleAll } = useQuestionSelection(
+    questions.map((q) => q.id),
+  );
 
   return (
     <div className="hidden lg:block">
@@ -48,43 +34,20 @@ export function DesktopQuestionList({
             <Toggle checked={selecting} onChange={setSelectingMode} />
           </label>
           {selecting && (
-            <div className="flex items-center gap-0.5">
-              <button
-                type="button"
-                onClick={() => setChecked(allChecked ? new Set() : new Set(questions.map((q) => q.id)))}
-                className="mr-1 text-xs text-slate-500 hover:text-slate-800"
-              >
-                {allChecked ? 'Clear' : 'All'}
-              </button>
-              <span className="mr-1 text-xs tabular-nums text-slate-400">{ids.length}</span>
-              <button
-                type="button"
-                aria-label="Duplicate selected"
-                title="Duplicate selected"
-                disabled={ids.length === 0}
-                onClick={() => {
-                  onDuplicateMany(ids);
-                  setSelectingMode(false);
-                }}
-                className="rounded p-1 text-slate-500 hover:bg-white hover:text-slate-800 disabled:opacity-30"
-              >
-                <Copy className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                aria-label="Delete selected"
-                title="Delete selected"
-                disabled={ids.length === 0}
-                onClick={() => {
-                  void onDeleteMany(ids).then((removed) => {
-                    if (removed) setSelectingMode(false);
-                  });
-                }}
-                className="rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-30"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <BatchActions
+              count={ids.length}
+              allChecked={allChecked}
+              onToggleAll={() => toggleAll(questions.map((q) => q.id))}
+              onDuplicate={() => {
+                onDuplicateMany(ids);
+                setSelectingMode(false);
+              }}
+              onDelete={() => {
+                void onDeleteMany(ids).then((removed) => {
+                  if (removed) setSelectingMode(false);
+                });
+              }}
+            />
           )}
         </div>
       )}

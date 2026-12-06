@@ -5,6 +5,7 @@ import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { AccountPage } from './features/account/AccountPage';
 import { HomePage } from './features/library/HomePage';
+import { ToolsPage } from './features/tools/ToolsPage';
 import { GroupPage } from './features/library/GroupPage';
 import { SharedPage } from './features/library/SharedPage';
 import { QuizEditorPage } from './features/editor/QuizEditorPage';
@@ -27,6 +28,7 @@ export function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
+          <Route path="/tools" element={<ToolsPage />} />
           <Route path="/groups/:groupId" element={<GroupPage />} />
           <Route path="/shared" element={<SharedPage />} />
           <Route path="/account" element={<AccountPage />} />

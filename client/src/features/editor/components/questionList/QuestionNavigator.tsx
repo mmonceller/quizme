@@ -1,10 +1,8 @@
-import { useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { IconAlert } from '@/components/icons';
 import { typeMeta } from '../questionTypes';
 import { questionWarning } from '../../state/questionWarnings';
 import { excerpt } from './excerpt';
-import { QuestionPickerSheet } from './QuestionPickerSheet';
 import type { QuestionListProps } from './types';
 
 const stepBtn =
@@ -12,9 +10,8 @@ const stepBtn =
   'active:bg-slate-100 disabled:opacity-40';
 
 /** Compact mobile navigator for quizzes with more questions than fit as chips. */
-export function QuestionNavigator(props: QuestionListProps) {
+export function QuestionNavigator({ onOpen, ...props }: QuestionListProps & { onOpen: () => void }) {
   const { questions, selectedId, onSelect, onAdd } = props;
-  const [open, setOpen] = useState(false);
 
   const index = Math.max(0, questions.findIndex((q) => q.id === selectedId));
   const current = questions[index];
@@ -30,7 +27,7 @@ export function QuestionNavigator(props: QuestionListProps) {
         </button>
 
         <button
-          onClick={() => setOpen(true)}
+          onClick={onOpen}
           className="relative flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-slate-200 bg-white pl-3 pr-2.5 text-left transition-colors active:bg-slate-50"
           aria-haspopup="dialog"
         >
@@ -76,8 +73,6 @@ export function QuestionNavigator(props: QuestionListProps) {
           <Plus className="h-4 w-4" />
         </button>
       </div>
-
-      <QuestionPickerSheet {...props} open={open} onClose={() => setOpen(false)} warnings={warnings} />
     </>
   );
 }

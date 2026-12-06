@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router';
-import { Home, LogOut, User as UserIcon, Users } from 'lucide-react';
+import { Dices, Home, LogOut, User as UserIcon, Users } from 'lucide-react';
 import { useUser, useAuth } from '@/context/AuthContext';
 import { Avatar, Menu } from '@/components/ui';
 import { cn, fullName } from '@/lib/utils';
@@ -7,6 +7,7 @@ import { Logo } from './Logo';
 
 const NAV = [
   { to: '/', label: 'Library', icon: Home, end: true },
+  { to: '/tools', label: 'Tools', icon: Dices, end: false },
   { to: '/shared', label: 'Shared with me', icon: Users, end: false },
   { to: '/account', label: 'Account', icon: UserIcon, end: false },
 ];
@@ -22,7 +23,7 @@ export function AppShell() {
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-4 sm:px-8">
           <Logo />
           <nav className="hidden h-full flex-1 items-stretch gap-6 sm:flex">
-            {NAV.slice(0, 2).map((item) => (
+            {NAV.slice(0, 3).map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
@@ -65,7 +66,7 @@ export function AppShell() {
         <Outlet />
       </main>
 
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-slate-200 bg-white sm:hidden">
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white sm:hidden">
         {NAV.map((item) => (
           <NavLink
             key={item.to}
