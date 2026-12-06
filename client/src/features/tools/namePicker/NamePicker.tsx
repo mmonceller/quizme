@@ -6,10 +6,16 @@ import { usePresent } from '../present/usePresent';
 import { randomIndex } from '../random';
 import { loadBool, loadString, saveString } from '../storage';
 import { MarbleRun } from './marbleRun/MarbleRun';
+import { clampRaceSeconds, DEFAULT_RACE_SECONDS } from './timer/duration';
+import { RaceTimer } from './timer/RaceTimer';
 import { NAME_MODES, isNameMode, type NameMode, type RaceKind } from './modes';
 import { parseNames, removeName } from './names';
 import { RaceTrack } from './race/RaceTrack';
 import { SpinWheel } from './spinWheel/SpinWheel';
+import { isWheelTheme, type WheelThemeId } from './spinWheel/themes';
+import { WheelThemePicker } from './spinWheel/WheelThemePicker';
+import { WinnerModal } from './spinWheel/WinnerModal';
+import { playWinnerSound, primeWinnerSound } from './winnerSound';
 
 type Round = { names: string[]; winner: number };
 
@@ -20,14 +26,22 @@ export function NamePicker() {
     return isNameMode(saved) ? saved : 'wheel';
   });
   const [removeWinner, setRemoveWinner] = useState(() => loadBool('removeWinner', false));
+  const [raceSeconds, setRaceSeconds] = useState(() => clampRaceSeconds(Number(loadString('raceSeconds', String(DEFAULT_RACE_SECONDS)))));
+  const [wheelTheme, setWheelTheme] = useState<WheelThemeId>(() => {
+    const saved = loadString('wheelTheme', 'classic');
+    return isWheelTheme(saved) ? saved : 'classic';
+  });
   const [round, setRound] = useState<Round | null>(null);
   const [runId, setRunId] = useState(0);
   const [running, setRunning] = useState(false);
+  const [winnerOpen, setWinnerOpen] = useState(false);
 
   const finished = useRef(false);
   const roundRef = useRef<Round | null>(null);
   const removeRef = useRef(removeWinner);
+  const modeRef = useRef(mode);
   removeRef.current = removeWinner;
+  modeRef.current = mode;
 
   const names = useMemo(() => parseNames(text), [text]);
   const stageNames = round?.names ?? names;
@@ -38,24 +52,51 @@ export function NamePicker() {
   useEffect(() => saveString('names', text), [text]);
   useEffect(() => saveString('nameMode', mode), [mode]);
   useEffect(() => saveString('removeWinner', removeWinner ? '1' : '0'), [removeWinner]);
+  useEffect(() => saveString('raceSeconds', String(raceSeconds)), [raceSeconds]);
+  useEffect(() => saveString('wheelTheme', wheelTheme), [wheelTheme]);
 
   const finish = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
     setRunning(false);
+    playWinnerSound();
+    if (modeRef.current === 'wheel') {
+      setWinnerOpen(true);
+      return;
+    }
     const current = roundRef.current;
     if (removeRef.current && current) setText((prev) => removeName(prev, current.names[current.winner]));
   }, []);
 
-  const start = () => {
-    if (running || names.length === 0) return;
-    const next = { names: [...names], winner: randomIndex(names.length) };
+  const start = (source?: string[]) => {
+    const list = source ?? names;
+    if (running || list.length === 0) return;
+    primeWinnerSound();
+    const next = { names: [...list], winner: randomIndex(list.length) };
     roundRef.current = next;
     finished.current = false;
+    setWinnerOpen(false);
     setRound(next);
     setRunId((id) => id + 1);
     setRunning(true);
   };
+
+  const spinAgain = () => {
+    let list = names;
+    if (removeWinner && winnerName) {
+      const nextText = removeName(text, winnerName);
+      setText(nextText);
+      list = parseNames(nextText);
+    }
+    if (list.length === 0) {
+      setWinnerOpen(false);
+      setRound(null);
+      return;
+    }
+    start(list);
+  };
+
+  const begin = () => start();
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
@@ -68,7 +109,10 @@ export function NamePicker() {
             placeholder={'Maya\nJonah\nElena\nSam'}
             onChange={(event) => {
               setText(event.target.value);
-              if (!running) setRound(null);
+              if (!running) {
+                setRound(null);
+                setWinnerOpen(false);
+              }
             }}
           />
         </Field>
@@ -81,7 +125,10 @@ export function NamePicker() {
               type="button"
               disabled={running}
               aria-pressed={mode === item.id}
-              onClick={() => setMode(item.id)}
+              onClick={() => {
+                setMode(item.id);
+                if (item.id !== 'wheel') setWinnerOpen(false);
+              }}
               className={cn(
                 'rounded-lg border px-2 py-2 text-[13px] font-medium disabled:opacity-50',
                 mode === item.id ? 'border-brand-700 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-600 hover:bg-slate-50',
@@ -92,18 +139,30 @@ export function NamePicker() {
           ))}
         </div>
 
+        {mode === 'wheel' && (
+          <div className="mt-4">
+            <WheelThemePicker value={wheelTheme} disabled={running} onChange={setWheelTheme} />
+          </div>
+        )}
+
         <div className="mt-4">
-          <Toggle
-            checked={removeWinner}
-            onChange={setRemoveWinner}
-            disabled={running}
-            label="Remove the winner"
-            description="The name comes off the list after it wins."
-          />
+          <RaceTimer seconds={raceSeconds} disabled={running} onChange={setRaceSeconds} />
         </div>
 
+        {mode !== 'wheel' && (
+          <div className="mt-4">
+            <Toggle
+              checked={removeWinner}
+              onChange={setRemoveWinner}
+              disabled={running}
+              label="Remove the winner"
+              description="The name comes off the list after it wins."
+            />
+          </div>
+        )}
+
         <div className="mt-5 flex gap-2">
-          <Button className="flex-1" disabled={running || names.length === 0} onClick={start}>
+          <Button className="flex-1" disabled={running || names.length === 0} onClick={begin}>
             {running ? 'Picking…' : modeMeta.action}
           </Button>
           <Button variant="secondary" disabled={names.length === 0} onClick={enter} icon={<Maximize2 className="h-4 w-4" />}>
@@ -119,12 +178,14 @@ export function NamePicker() {
         )}
       >
         {presenting && (
-          <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center justify-between gap-3 px-4 py-2">
             <p className="min-w-0 truncate font-serif text-3xl text-slate-900 sm:text-5xl" aria-live="polite">
               {running ? 'Picking…' : winnerName ?? 'Ready'}
             </p>
-            <div className="flex shrink-0 gap-2">
-              <Button onClick={start} disabled={running || names.length === 0}>
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              {mode === 'wheel' && <WheelThemePicker value={wheelTheme} disabled={running} compact onChange={setWheelTheme} />}
+              <RaceTimer seconds={raceSeconds} disabled={running} compact onChange={setRaceSeconds} />
+              <Button onClick={begin} disabled={running || names.length === 0}>
                 {running ? 'Picking…' : modeMeta.action}
               </Button>
               <Button variant="secondary" onClick={exit}>
@@ -133,7 +194,7 @@ export function NamePicker() {
             </div>
           </div>
         )}
-        <div className={presenting ? 'min-h-0 flex-1 px-3 pb-3' : undefined}>
+        <div className={presenting ? 'min-h-0 flex-1 px-2 pb-2' : undefined}>
           <Card className={cn('min-w-0', presenting && 'flex h-full min-h-0 flex-col border-0 bg-transparent p-0 shadow-none', presenting && mode === 'wheel' && 'items-center justify-center')}>
             {!presenting && (
               <div className="mb-4 flex min-h-12 items-center justify-center text-center" aria-live="polite">
@@ -150,11 +211,33 @@ export function NamePicker() {
             {stageNames.length === 0 ? (
               <p className="py-16 text-center text-sm text-slate-500">Add a few names, then start.</p>
             ) : mode === 'wheel' ? (
-              <SpinWheel names={stageNames} winner={round?.winner ?? null} runId={round ? runId : 0} animate={running} present={presenting} onDone={finish} />
+              <>
+                <SpinWheel
+                  names={stageNames}
+                  winner={round?.winner ?? null}
+                  runId={round ? runId : 0}
+                  animate={running}
+                  seconds={raceSeconds}
+                  theme={wheelTheme}
+                  present={presenting}
+                  onSpin={begin}
+                  onDone={finish}
+                />
+                {winnerOpen && winnerName && (
+                  <WinnerModal
+                    name={winnerName}
+                    remove={removeWinner}
+                    canSpin={!running && names.length > 0}
+                    onRemoveChange={setRemoveWinner}
+                    onSpinAgain={spinAgain}
+                    onClose={() => setWinnerOpen(false)}
+                  />
+                )}
+              </>
             ) : mode === 'marble' ? (
-              <MarbleRun key={round ? runId : 'ready'} names={stageNames} winner={round?.winner ?? null} running={running} present={presenting} onDone={finish} />
+              <MarbleRun key={round ? runId : 'ready'} names={stageNames} winner={round?.winner ?? null} running={running} seconds={raceSeconds} present={presenting} onDone={finish} />
             ) : (
-              <RaceTrack key={round ? runId : 'ready'} names={stageNames} winner={round?.winner ?? null} running={running} kind={mode as RaceKind} present={presenting} onDone={finish} />
+              <RaceTrack key={round ? runId : 'ready'} names={stageNames} winner={round?.winner ?? null} running={running} kind={mode as RaceKind} seconds={raceSeconds} present={presenting} onDone={finish} />
             )}
           </Card>
         </div>
