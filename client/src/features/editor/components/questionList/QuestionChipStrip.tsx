@@ -5,7 +5,7 @@ import { typeMeta } from '../questionTypes';
 import { questionWarning } from '../../state/questionWarnings';
 import type { QuestionListProps } from './types';
 
-type Props = Omit<QuestionListProps, 'onMove'> & { className?: string; hidden?: boolean };
+type Props = QuestionListProps & { className?: string; hidden?: boolean };
 
 /** One chip per question; used on mobile while every chip fits on one line. */
 export const QuestionChipStrip = forwardRef<HTMLDivElement, Props>(function QuestionChipStrip(

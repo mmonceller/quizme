@@ -120,12 +120,24 @@ export function QuizEditor({ quiz: initial }: { quiz: Quiz }) {
 
   const backTo = isOwner ? `/groups/${quiz.groupId}${quiz.folderId ? `?folder=${quiz.folderId}` : ''}` : '/shared';
 
-  const deleteQuestion = async (id: string) => {
-    if (!(await confirm({ title: 'Delete this question?', confirmLabel: 'Delete', danger: true }))) return;
-    const idx = draft.questions.findIndex((q) => q.id === id);
-    d.removeQuestion(id);
-    const neighbor = draft.questions[idx + 1] ?? draft.questions[idx - 1];
-    setSelectedId(neighbor?.id ?? null);
+  const deleteQuestions = async (ids: string[]) => {
+    if (!ids.length) return false;
+    const ok = await confirm({
+      title: ids.length === 1 ? 'Delete this question?' : `Delete ${ids.length} questions?`,
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return false;
+    const unwanted = new Set(ids);
+    if (selectedId && unwanted.has(selectedId)) {
+      const idx = draft.questions.findIndex((q) => q.id === selectedId);
+      const neighbor =
+        draft.questions.find((q, i) => i > idx && !unwanted.has(q.id)) ??
+        [...draft.questions].reverse().find((q) => !unwanted.has(q.id));
+      setSelectedId(neighbor?.id ?? null);
+    }
+    d.removeQuestions(ids);
+    return true;
   };
 
   return (
@@ -226,6 +238,16 @@ export function QuizEditor({ quiz: initial }: { quiz: Quiz }) {
                 selectedId={selectedId}
                 onSelect={setSelectedId}
                 onMove={d.moveQuestion}
+                onDuplicate={(id) => {
+                  const question = draft.questions.find((q) => q.id === id);
+                  if (question) setSelectedId(d.duplicateQuestion(question).id);
+                }}
+                onDelete={(id) => void deleteQuestions([id])}
+                onDuplicateMany={(ids) => {
+                  const [first] = d.duplicateQuestions(ids);
+                  if (first) setSelectedId(first.id);
+                }}
+                onDeleteMany={deleteQuestions}
                 onAdd={() => setAdding(true)}
               />
             </aside>
@@ -239,7 +261,7 @@ export function QuizEditor({ quiz: initial }: { quiz: Quiz }) {
                     settings={draft.settings}
                     onChange={(p) => d.updateQuestion(selected.id, p)}
                     onDuplicate={() => setSelectedId(d.duplicateQuestion(selected).id)}
-                    onDelete={() => deleteQuestion(selected.id)}
+                    onDelete={() => void deleteQuestions([selected.id])}
                   />
                   <div className="mt-4 flex flex-wrap justify-between gap-2">
                     <Button variant="secondary" onClick={() => setPreviewOpen(true)} icon={<Eye className="h-4 w-4" />} className="2xl:hidden">

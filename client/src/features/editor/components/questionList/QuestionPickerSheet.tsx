@@ -6,13 +6,26 @@ import { Button } from '@/components/ui/Button';
 import { questionWarning } from '../../state/questionWarnings';
 import { typeMeta } from '../questionTypes';
 import { excerpt } from './excerpt';
-import { QuestionRow } from './QuestionRow';
+import { SortableQuestions } from './SortableQuestions';
 import type { QuestionListProps } from './types';
+
+const EMPTY = new Set<string>();
 
 type Props = QuestionListProps & { open: boolean; onClose: () => void; warnings: number };
 
 /** Full, searchable question list in a bottom sheet. */
-export function QuestionPickerSheet({ open, onClose, warnings, questions, selectedId, onSelect, onMove, onAdd }: Props) {
+export function QuestionPickerSheet({
+  open,
+  onClose,
+  warnings,
+  questions,
+  selectedId,
+  onSelect,
+  onMove,
+  onDuplicate,
+  onDelete,
+  onAdd,
+}: Props) {
   const [query, setQuery] = useState('');
   const [issuesOnly, setIssuesOnly] = useState(false);
   const activeRef = useRef<HTMLDivElement>(null);
@@ -86,24 +99,24 @@ export function QuestionPickerSheet({ open, onClose, warnings, questions, select
       {visible.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-500">No questions match.</p>
       ) : (
-        <div className="space-y-1.5">
-          {visible.map(({ question, index }) => (
-            <QuestionRow
-              key={question.id}
-              ref={question.id === selectedId ? activeRef : undefined}
-              question={question}
-              index={index}
-              total={questions.length}
-              active={question.id === selectedId}
-              onSelect={() => {
-                onSelect(question.id);
-                onClose();
-              }}
-              onMove={onMove}
-              alwaysShowControls={!filtering}
-            />
-          ))}
-        </div>
+        <SortableQuestions
+          items={visible}
+          total={questions.length}
+          selectedId={selectedId}
+          selecting={false}
+          checked={EMPTY}
+          dragEnabled={!filtering}
+          activeRef={activeRef}
+          activeRefId={selectedId}
+          onSelect={(id) => {
+            onSelect(id);
+            onClose();
+          }}
+          onToggleCheck={() => {}}
+          onDuplicate={onDuplicate}
+          onDelete={onDelete}
+          onMove={onMove}
+        />
       )}
     </Modal>
   );

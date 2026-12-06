@@ -56,8 +56,33 @@ export function useQuizDraft(quiz: Quiz) {
     return copy;
   }, []);
 
+  /** Copies each question in list order, placing the copy directly under its original. */
+  const duplicateQuestions = useCallback((ids: string[]) => {
+    const wanted = new Set(ids);
+    let copies: Question[] = [];
+    setDraft((d) => {
+      const made: Question[] = [];
+      const list: Question[] = [];
+      for (const q of d.questions) {
+        list.push(q);
+        if (!wanted.has(q.id)) continue;
+        const copy = cloneQuestion(q);
+        list.push(copy);
+        made.push(copy);
+      }
+      copies = made;
+      return { ...d, questions: list };
+    });
+    return copies;
+  }, []);
+
   const removeQuestion = useCallback((id: string) => {
     setDraft((d) => ({ ...d, questions: d.questions.filter((q) => q.id !== id) }));
+  }, []);
+
+  const removeQuestions = useCallback((ids: string[]) => {
+    const unwanted = new Set(ids);
+    setDraft((d) => ({ ...d, questions: d.questions.filter((q) => !unwanted.has(q.id)) }));
   }, []);
 
   const moveQuestion = useCallback((from: number, to: number) => {
@@ -82,7 +107,9 @@ export function useQuizDraft(quiz: Quiz) {
     updateQuestion,
     addQuestion,
     duplicateQuestion,
+    duplicateQuestions,
     removeQuestion,
+    removeQuestions,
     moveQuestion,
     updateSettings,
     markSaved,
